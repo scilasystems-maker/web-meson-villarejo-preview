@@ -79,6 +79,32 @@ for (const r of $$('[data-rail]')) {
 }
 const countUp = el => { if (!MOTION) return; const o = { v: 0 }, end = +el.dataset.count; G.to(o, { v: end, duration: 1.4, ease: 'expo.out', onUpdate: () => el.textContent = Math.round(o.v) }); };
 
+const picks = $$('[data-pick]').map((el, k) => ({ el, items: $$('.po li', el), ctr: $('.pc b', el), i: 0, user: false, hold: false, t: performance.now() + k * 700 }));
+function pickShow(p, i) {
+  const n = p.items.length; i = (i + n) % n; if (i === p.i) return;
+  const old = p.items[p.i]; old.classList.remove('on'); old.classList.add('out'); setTimeout(() => old.classList.remove('out'), 700);
+  p.items[i].classList.add('on'); p.i = i; p.ctr.textContent = i + 1; p.t = performance.now();
+}
+for (const p of picks) {
+  const go = d => { p.user = true; pickShow(p, p.i + d); };
+  $('.pp', p.el).addEventListener('click', () => go(-1));
+  $('.px', p.el).addEventListener('click', () => go(1));
+  $('.po', p.el).addEventListener('click', () => go(1));
+  p.el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') p.hold = true; });
+  p.el.addEventListener('pointerleave', () => p.hold = false);
+  let sx = null, sy = 0;
+  p.el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { sx = e.clientX; sy = e.clientY; } });
+  p.el.addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1); });
+}
+if (!RM) setInterval(() => {
+  const now = performance.now();
+  for (const p of picks) {
+    if (p.user || p.hold || now - p.t < 3800 || document.hidden || !p.el.offsetParent) continue;
+    const r = p.el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
+    pickShow(p, p.i + 1);
+  }
+}, 500);
+
 for (const list of $$('.seg[role=tablist]')) {
   const tabs = $$('[role=tab]', list), pill = $('.pill', list);
   const place = b => { pill.style.width = b.offsetWidth + 'px'; pill.style.transform = `translateX(${b.offsetLeft}px)`; };
@@ -89,8 +115,8 @@ for (const list of $$('.seg[role=tablist]')) {
     const panel = $('#' + b.getAttribute('aria-controls'));
     for (const r of $$('[data-rail]', panel)) { $('.rail', r).scrollLeft = 0; r.upd(); }
     if (MOTION) {
-      G.fromTo($$('.card', panel), { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: .9, stagger: .04, ease: 'expo.out', overwrite: true });
-      const hero = $$('.mhero .minfo, .mhero .steps li', panel);
+      G.fromTo($$('.card, .pick', panel), { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: .9, stagger: .04, ease: 'expo.out', overwrite: true });
+      const hero = $$('.mhero .minfo', panel);
       if (hero.length) G.fromTo(hero, { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: .9, stagger: .05, ease: 'expo.out', overwrite: true });
       const n = $('[data-count]', panel); if (n) countUp(n);
     }
@@ -117,7 +143,7 @@ if (FINE && !RM) for (const m of $$('.mag')) {
   m.addEventListener('pointermove', e => { const r = m.getBoundingClientRect(); m.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .22}px,${(e.clientY - r.top - r.height / 2) * .3}px)`; });
   m.addEventListener('pointerleave', () => { m.style.transition = 'transform .6s cubic-bezier(.16,1,.3,1),background-color .3s'; m.style.transform = ''; setTimeout(() => m.style.transition = '', 600); });
 }
-if (FINE) document.addEventListener('pointermove', e => { const c = e.target.closest && e.target.closest('.card'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', e.clientX - r.left + 'px'); c.style.setProperty('--my', e.clientY - r.top + 'px'); }, { passive: true });
+if (FINE) document.addEventListener('pointermove', e => { const c = e.target.closest && e.target.closest('.card, .pick'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', e.clientX - r.left + 'px'); c.style.setProperty('--my', e.clientY - r.top + 'px'); }, { passive: true });
 
 const PH = {
   entrada: { focus: [.362, .62], far: 3.2, door: [.29, .434, .315] },
@@ -205,7 +231,7 @@ if (renderer) {
         uOpacity: { value: 1 }, uReveal: { value: 0 }, uRadius: { value: 0 }, uTime: { value: 0 }, uVig: { value: o.vig || 0 }, uOrder: { value: o.order || 0 }, uPortalOn: { value: 0 }, uPortal: { value: new THREE.Vector4() }, uRect: { value: new THREE.Vector4() } }
     });
     const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh);
-    const v = { el, k, a, cfg, mat, scene, cam: new THREE.PerspectiveCamera(FOV, 1, .02, 60), reveal: RM ? 1 : 0, go: RM, hx: 0, hy: 0, hover: false, lx: 0, ly: 0, seed: Math.random() * 9, radius: 0 };
+    const v = { focus: el.dataset.focus ? el.dataset.focus.split(',').map(Number) : null, zoom: +el.dataset.zoom || 0, el, k, a, cfg, mat, scene, cam: new THREE.PerspectiveCamera(FOV, 1, .02, 60), reveal: RM ? 1 : 0, go: RM, hx: 0, hy: 0, hover: false, lx: 0, ly: 0, seed: Math.random() * 9, radius: 0 };
     el.addEventListener('pointerenter', () => v.hover = true);
     el.addEventListener('pointerleave', () => v.hover = false);
     el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); v.lx = (e.clientX - r.left) / r.width * 2 - 1; v.ly = (e.clientY - r.top) / r.height * 2 - 1; });
@@ -295,7 +321,7 @@ function drawViews(time, dt) {
     const f = v.cfg.far, z = (-.07 * eout(v.reveal) - .05 * (1 - Math.min(1, Math.abs(cy)))) * m;
     v.cam.position.set((v.hx * .09 + cx * .06 + Math.sin(time * .35 + v.seed) * .008) * m, (-v.hy * .07 + cy * .055 + Math.cos(time * .3 + v.seed) * .006) * m, z);
     v.cam.lookAt(0, 0, -(1 + f) * .5 + z * .5);
-    frameCam(v, r.width, r.height, v.cfg.focus, [.5, .5], 1.15);
+    frameCam(v, r.width, r.height, v.focus || v.cfg.focus, [.5, .5], v.zoom || 1.15);
     draw(v, r, time);
   }
 }
@@ -367,9 +393,9 @@ if (MOTION && ST) {
   for (const el of $$('.up')) G.fromTo(el, { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 1.2, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 92%' } });
   for (const r of $$('[data-rail]')) {
     if (r.closest('[hidden]')) continue;
-    G.fromTo($$('.card', r), { x: 80, opacity: 0 }, { x: 0, opacity: 1, duration: 1.1, ease: 'expo.out', stagger: .06, scrollTrigger: { trigger: r, start: 'top 90%' } });
+    G.fromTo($$('.card, .pick', r), { x: 80, opacity: 0 }, { x: 0, opacity: 1, duration: 1.1, ease: 'expo.out', stagger: .06, scrollTrigger: { trigger: r, start: 'top 90%' } });
   }
-  for (const el of $$('.mp:not([hidden]) .mhero .minfo, .mp:not([hidden]) .steps li')) G.fromTo(el, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: 'expo.out', scrollTrigger: { trigger: '.mhero', start: 'top 88%' } });
+  for (const el of $$('.mp:not([hidden]) .mhero .minfo')) G.fromTo(el, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: 'expo.out', scrollTrigger: { trigger: '.mhero', start: 'top 88%' } });
   for (const el of $$('.mp:not([hidden]) [data-count]')) ST.create({ trigger: el, start: 'top 88%', once: true, onEnter: () => countUp(el) });
   G.fromTo($$('.hours li'), { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: .06, scrollTrigger: { trigger: '.hours', start: 'top 85%' } });
   G.fromTo('.pcard', { y: 60 }, { y: 0, ease: 'none', stagger: .1, scrollTrigger: { trigger: '#platos', start: 'top bottom', end: 'top top', scrub: true } });
