@@ -133,7 +133,7 @@ for (const list of $$('.seg[role=tablist]')) {
 }
 
 const ptr = { x: 0, y: 0, sx: 0, sy: 0, cx: innerWidth / 2, cy: innerHeight / 2 };
-addEventListener('pointermove', e => { ptr.cx = e.clientX; ptr.cy = e.clientY; ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+addEventListener('pointermove', e => { ptr.cx = e.clientX; ptr.cy = e.clientY; if (e.pointerType !== 'mouse') return; ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
 const cur = $('.cur'), curR = $('.cur .r'), curD = $('.cur .d'); let crx = ptr.cx, cry = ptr.cy;
 if (FINE) document.addEventListener('pointerover', e => {
   const v = e.target.closest('[data-cur=view]'), b = e.target.closest('a,button,[data-cur=big]');
@@ -231,10 +231,10 @@ if (renderer) {
         uOpacity: { value: 1 }, uReveal: { value: 0 }, uRadius: { value: 0 }, uTime: { value: 0 }, uVig: { value: o.vig || 0 }, uOrder: { value: o.order || 0 }, uPortalOn: { value: 0 }, uPortal: { value: new THREE.Vector4() }, uRect: { value: new THREE.Vector4() } }
     });
     const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh);
-    const v = { focus: el.dataset.focus ? el.dataset.focus.split(',').map(Number) : null, zoom: +el.dataset.zoom || 0, el, k, a, cfg, mat, scene, cam: new THREE.PerspectiveCamera(FOV, 1, .02, 60), reveal: RM ? 1 : 0, go: RM, hx: 0, hy: 0, hover: false, lx: 0, ly: 0, seed: Math.random() * 9, radius: 0 };
-    el.addEventListener('pointerenter', () => v.hover = true);
+    const v = { focus: el.dataset.focus ? el.dataset.focus.split(',').map(Number) : null, zoom: +el.dataset.zoom || 0, motion: el.dataset.motion ? +el.dataset.motion : 1, el, k, a, cfg, mat, scene, cam: new THREE.PerspectiveCamera(FOV, 1, .02, 60), reveal: RM ? 1 : 0, go: RM, hx: 0, hy: 0, hover: false, lx: 0, ly: 0, seed: Math.random() * 9, radius: 0 };
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') v.hover = true; });
     el.addEventListener('pointerleave', () => v.hover = false);
-    el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); v.lx = (e.clientX - r.left) / r.width * 2 - 1; v.ly = (e.clientY - r.top) / r.height * 2 - 1; });
+    el.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = el.getBoundingClientRect(); v.lx = (e.clientX - r.left) / r.width * 2 - 1; v.ly = (e.clientY - r.top) / r.height * 2 - 1; });
     return v;
   };
   for (const el of $$('[data-v]')) {
@@ -316,7 +316,7 @@ function drawViews(time, dt) {
     if (!v.go && r.top < H * .9 && r.bottom > H * .08 && r.left < W * .94 && r.right > W * .06) { v.go = true; v.t0 = performance.now(); }
     if (v.go && v.reveal < 1) v.reveal = clamp((performance.now() - v.t0) / 1700);
     const cy = clamp(((r.top + r.height / 2) / H - .5) * 2, -1.3, 1.3), cx = clamp(((r.left + r.width / 2) / W - .5) * 2, -1.3, 1.3);
-    const kk = Math.min(1, dt * 3.5), m = RM ? 0 : 1;
+    const kk = Math.min(1, dt * 3.5), m = RM ? 0 : v.motion * (FINE ? 1 : .6) / Math.max(1, (v.zoom || 1.15) / 1.15);
     v.hx += ((v.hover ? v.lx : ptr.sx * .35) - v.hx) * kk; v.hy += ((v.hover ? v.ly : ptr.sy * .35) - v.hy) * kk;
     const f = v.cfg.far, z = (-.07 * eout(v.reveal) - .05 * (1 - Math.min(1, Math.abs(cy)))) * m;
     v.cam.position.set((v.hx * .09 + cx * .06 + Math.sin(time * .35 + v.seed) * .008) * m, (-v.hy * .07 + cy * .055 + Math.cos(time * .3 + v.seed) * .006) * m, z);
