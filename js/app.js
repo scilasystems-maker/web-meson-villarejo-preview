@@ -239,7 +239,11 @@ if (renderer) {
   };
   for (const el of $$('[data-v]')) {
     if (el.dataset.v === 'hero') { heroA = mk(el, 'entrada', { vig: .5 }); heroB = mk(el, 'salon', { vig: .5 }); }
-    else views.push(mk(el, el.dataset.v));
+    else {
+      const v = mk(el, el.dataset.v), c2 = document.createElement('canvas');
+      c2.className = 'vc'; c2.setAttribute('aria-hidden', 'true'); el.appendChild(c2);
+      v.c2 = c2; v.ctx = c2.getContext('2d'); views.push(v);
+    }
   }
   const measureR = () => { for (const v of views) v.radius = parseFloat(getComputedStyle(v.el).borderTopLeftRadius) || 0; };
   measureR();
@@ -253,6 +257,19 @@ function frameCam(v, w, h, focus, at, zoom) {
   v.cam.aspect = ia; v.cam.setViewOffset(fw, fh, x, y, w, h);
 }
 const ray = v => new THREE.Vector3((v.cfg.focus[0] - .5) * 2 * TAN * v.a.aspect, (.5 - v.cfg.focus[1]) * 2 * TAN, -1);
+function drawInCard(v, r, time) {
+  const dpr = renderer.getPixelRatio(), gl = renderer.domElement;
+  const w = Math.min(r.width, innerWidth), h = Math.min(r.height, innerHeight);
+  const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
+  if (v.c2.width !== cw || v.c2.height !== ch) { v.c2.width = cw; v.c2.height = ch; }
+  renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.clear();
+  const u = v.mat.uniforms;
+  u.uRect.value.set(0, 0, cw, ch); u.uRadius.value = 0; u.uAspect.value = v.a.aspect; u.uTime.value = time; u.uReveal.value = v.reveal;
+  renderer.render(v.scene, v.cam);
+  v.ctx.clearRect(0, 0, cw, ch);
+  v.ctx.drawImage(gl, 0, gl.height - ch, cw, ch, 0, 0, cw, ch);
+  renderer.clear();
+}
 function draw(v, r, time) {
   const dpr = renderer.getPixelRatio(), H = innerHeight, y = H - r.bottom;
   renderer.setViewport(r.left, y, r.width, r.height); renderer.setScissor(r.left, y, r.width, r.height);
@@ -319,10 +336,16 @@ function drawViews(time, dt) {
     const kk = Math.min(1, dt * 3.5), m = RM ? 0 : v.motion * (FINE ? 1 : .6) / Math.max(1, (v.zoom || 1.15) / 1.15);
     v.hx += ((v.hover ? v.lx : ptr.sx * .35) - v.hx) * kk; v.hy += ((v.hover ? v.ly : ptr.sy * .35) - v.hy) * kk;
     const f = v.cfg.far, z = (-.07 * eout(v.reveal) - .05 * (1 - Math.min(1, Math.abs(cy)))) * m;
-    v.cam.position.set((v.hx * .09 + cx * .06 + Math.sin(time * .35 + v.seed) * .008) * m, (-v.hy * .07 + cy * .055 + Math.cos(time * .3 + v.seed) * .006) * m, z);
+    const idle = FINE ? 1 : 0;
+    const px = (v.hx * .09 + cx * .06 + Math.sin(time * .35 + v.seed) * .008 * idle) * m, py = (-v.hy * .07 + cy * .055 + Math.cos(time * .3 + v.seed) * .006 * idle) * m;
+    const w = Math.min(r.width, innerWidth), h = Math.min(r.height, innerHeight);
+    const sig = px.toFixed(4) + ',' + py.toFixed(4) + ',' + z.toFixed(4) + ',' + v.reveal.toFixed(3) + ',' + w + ',' + h;
+    if (sig === v.sig) continue;
+    v.sig = sig;
+    v.cam.position.set(px, py, z);
     v.cam.lookAt(0, 0, -(1 + f) * .5 + z * .5);
-    frameCam(v, r.width, r.height, v.focus || v.cfg.focus, [.5, .5], v.zoom || 1.15);
-    draw(v, r, time);
+    frameCam(v, w, h, v.focus || v.cfg.focus, [.5, .5], v.zoom || 1.15);
+    drawInCard(v, r, time);
   }
 }
 
@@ -357,7 +380,7 @@ function frame(now) {
     renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.clear();
     if (glReady) {
       if (heroA && !RM && heroA.reveal < 1 && loaderDone) { heroA.t0 = heroA.t0 || performance.now(); heroA.reveal = clamp((performance.now() - heroA.t0) / 2200); }
-      drawHero(time); drawViews(time, dt);
+      drawViews(time, dt); drawHero(time);
     }
   }
 }
