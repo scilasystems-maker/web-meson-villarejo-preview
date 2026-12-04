@@ -55,14 +55,45 @@ document.addEventListener('click', e => {
   if (t && lenis) { e.preventDefault(); lenis.scrollTo(t, { offset: id === '#inicio' ? 0 : -10, duration: 1.6 }); history.replaceState(null, '', id); }
 });
 
-{
-  const tabs = $$('[role=tab]'), pill = $('.pill');
-  const place = b => { pill.style.width = b.offsetWidth + 'px'; pill.style.transform = `translateX(${b.offsetLeft - 5}px)`; };
+for (const r of $$('[data-rail]')) {
+  const sc = $('.rail', r), prev = $('.rprev', r), next = $('.rnext', r), bar = $('.rprog i', r);
+  const upd = () => {
+    const max = sc.scrollWidth - sc.clientWidth, f = sc.scrollWidth ? sc.clientWidth / sc.scrollWidth : 1;
+    bar.style.width = f * 100 + '%';
+    bar.style.transform = `translateX(${max > 0 ? sc.scrollLeft / max * (1 / f - 1) * 100 : 0}%)`;
+    prev.disabled = sc.scrollLeft < 4; next.disabled = sc.scrollLeft > max - 4;
+    r.classList.toggle('fits', max <= 4);
+  };
+  r.upd = upd;
+  sc.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd();
+  const step = d => sc.scrollBy({ left: d * Math.max(240, sc.clientWidth * .8), behavior: RM ? 'auto' : 'smooth' });
+  prev.addEventListener('click', () => step(-1)); next.addEventListener('click', () => step(1));
+  let drag = null;
+  sc.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, l: sc.scrollLeft, moved: false }; });
+  addEventListener('pointermove', e => {
+    if (!drag) return; const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 5) { drag.moved = true; sc.classList.add('drag'); }
+    if (drag.moved) sc.scrollLeft = drag.l - dx;
+  });
+  addEventListener('pointerup', () => { if (!drag) return; const m = drag.moved; drag = null; if (m) requestAnimationFrame(() => sc.classList.remove('drag')); });
+}
+const countUp = el => { if (!MOTION) return; const o = { v: 0 }, end = +el.dataset.count; G.to(o, { v: end, duration: 1.4, ease: 'expo.out', onUpdate: () => el.textContent = Math.round(o.v) }); };
+
+for (const list of $$('.seg[role=tablist]')) {
+  const tabs = $$('[role=tab]', list), pill = $('.pill', list);
+  const place = b => { pill.style.width = b.offsetWidth + 'px'; pill.style.transform = `translateX(${b.offsetLeft}px)`; };
   const select = (b, focus) => {
     for (const t of tabs) { const on = t === b; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $('#' + t.getAttribute('aria-controls')).hidden = !on; }
-    place(b); if (focus) b.focus();
+    place(b); if (focus) b.focus({ preventScroll: true });
+    if (list.scrollWidth > list.clientWidth) list.scrollTo({ left: b.offsetLeft - 24, behavior: RM ? 'auto' : 'smooth' });
     const panel = $('#' + b.getAttribute('aria-controls'));
-    if (MOTION) G.fromTo($$('.dish', panel), { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: .8, stagger: .035, ease: 'expo.out', overwrite: true });
+    for (const r of $$('[data-rail]', panel)) { $('.rail', r).scrollLeft = 0; r.upd(); }
+    if (MOTION) {
+      G.fromTo($$('.card', panel), { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: .9, stagger: .04, ease: 'expo.out', overwrite: true });
+      const hero = $$('.mhero .minfo, .mhero .steps li', panel);
+      if (hero.length) G.fromTo(hero, { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: .9, stagger: .05, ease: 'expo.out', overwrite: true });
+      const n = $('[data-count]', panel); if (n) countUp(n);
+    }
   };
   tabs.forEach((b, i) => {
     b.addEventListener('click', () => select(b));
@@ -86,7 +117,7 @@ if (FINE && !RM) for (const m of $$('.mag')) {
   m.addEventListener('pointermove', e => { const r = m.getBoundingClientRect(); m.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .22}px,${(e.clientY - r.top - r.height / 2) * .3}px)`; });
   m.addEventListener('pointerleave', () => { m.style.transition = 'transform .6s cubic-bezier(.16,1,.3,1),background-color .3s'; m.style.transform = ''; setTimeout(() => m.style.transition = '', 600); });
 }
-for (const s of $$('.spot')) s.addEventListener('pointermove', e => { const r = s.getBoundingClientRect(); s.style.setProperty('--mx', e.clientX - r.left + 'px'); s.style.setProperty('--my', e.clientY - r.top + 'px'); });
+if (FINE) document.addEventListener('pointermove', e => { const c = e.target.closest && e.target.closest('.card'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', e.clientX - r.left + 'px'); c.style.setProperty('--my', e.clientY - r.top + 'px'); }, { passive: true });
 
 const PH = {
   entrada: { focus: [.362, .62], far: 3.2, door: [.29, .434, .315] },
@@ -334,16 +365,13 @@ if (MOTION && ST) {
     G.fromTo($$('.w>i', el), { yPercent: 115, rotate: 4 }, { yPercent: 0, rotate: 0, duration: 1.3, ease: 'expo.out', stagger: .05, scrollTrigger: { trigger: horiz ? '#platos' : el, start: horiz ? 'top 70%' : 'top 88%' } });
   }
   for (const el of $$('.up')) G.fromTo(el, { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 1.2, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 92%' } });
-  for (const c of $$('.mcard')) {
-    G.fromTo(c, { y: 90, opacity: 0, rotateX: -8 }, { y: 0, opacity: 1, rotateX: 0, duration: 1.4, ease: 'expo.out', scrollTrigger: { trigger: c, start: 'top 90%' } });
-    G.fromTo($$('li', c), { x: -14, opacity: 0 }, { x: 0, opacity: 1, duration: .8, ease: 'expo.out', stagger: .025, scrollTrigger: { trigger: c, start: 'top 90%' } });
+  for (const r of $$('[data-rail]')) {
+    if (r.closest('[hidden]')) continue;
+    G.fromTo($$('.card', r), { x: 80, opacity: 0 }, { x: 0, opacity: 1, duration: 1.1, ease: 'expo.out', stagger: .06, scrollTrigger: { trigger: r, start: 'top 90%' } });
   }
-  for (const el of $$('[data-count]')) {
-    const o = { v: 0 }, end = +el.dataset.count;
-    G.to(o, { v: end, duration: 1.8, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 85%' }, onUpdate: () => el.textContent = Math.round(o.v) });
-  }
+  for (const el of $$('.mp:not([hidden]) .mhero .minfo, .mp:not([hidden]) .steps li')) G.fromTo(el, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: 'expo.out', scrollTrigger: { trigger: '.mhero', start: 'top 88%' } });
+  for (const el of $$('.mp:not([hidden]) [data-count]')) ST.create({ trigger: el, start: 'top 88%', once: true, onEnter: () => countUp(el) });
   G.fromTo($$('.hours li'), { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: .06, scrollTrigger: { trigger: '.hours', start: 'top 85%' } });
-  G.fromTo($$('#cp-ent .dish'), { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: .9, ease: 'expo.out', stagger: .04, scrollTrigger: { trigger: '#cp-ent', start: 'top 85%' } });
   G.fromTo('.pcard', { y: 60 }, { y: 0, ease: 'none', stagger: .1, scrollTrigger: { trigger: '#platos', start: 'top bottom', end: 'top top', scrub: true } });
   addEventListener('load', () => ST.refresh());
   document.fonts && document.fonts.ready.then(() => ST.refresh());
